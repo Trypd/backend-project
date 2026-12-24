@@ -1,0 +1,21 @@
+from flask import Flask
+from config import DevelopmentConfig, TestingConfig, ProductionConfig
+from .extensions import db, migrate
+
+config_map = {
+    "development": DevelopmentConfig,
+    "testing": TestingConfig,
+    "production": ProductionConfig,
+}
+
+
+def create_app(config_name="development"):
+    app = Flask(__name__)
+    app.config.from_object(config_map.get(config_name, DevelopmentConfig)())
+    db.init_app(app)
+    migrate.init_app(app)
+
+    from .main import bp as main_bp
+    app.register_blueprint(main_bp)
+
+    return app
