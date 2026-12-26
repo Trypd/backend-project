@@ -1,6 +1,9 @@
 import re
+from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, jsonify, request
+import jwt
+
+from flask import Blueprint, current_app, jsonify, request
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
@@ -55,3 +58,24 @@ def register():
             "created_at": user.created_at.isoformat() if user.created_at else None,
         }
     ), 201
+
+@bp.post("/login")
+def login():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _error("INVALID_CREDENTIALS", "invalid email or password", 401)
+    email_raw = data.get("email")
+    password = data.get("password")
+    email = email_raw.strip().lower() if isinstance(email_raw, str) else ""
+    user = User.query.filter_by(email=email).first() if email else None
+    if user is None or not isinstance(password, str) or not user.verify_password(password):
+        return _error("INVALID_CREDENTIALS", "invalid email or password", 401)
+
+    payload = {
+        "sub": str(user.id),
+        "role": "user",
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=current_app.config.get("JWT_ACCESS_LIFETIME_MINUTES", 15)),
+    }
+    token = jwt.encode(payload, current_app.config["JWT_SECRET"], algorithm="HS256")
+    return jsonify({"access_token": token}), 200
+

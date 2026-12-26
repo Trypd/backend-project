@@ -12,6 +12,7 @@ class Config:
     def __init__(self):
         self.SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "sqlite:///dev.db")
         self.JWT_SECRET = os.environ.get("JWT_SECRET")
+        self.JWT_ACCESS_LIFETIME_MINUTES = int(os.environ.get("JWT_ACCESS_LIFETIME_MINUTES", "15"))
 
 
 class DevelopmentConfig(Config):
@@ -22,6 +23,7 @@ class TestingConfig(Config):
     TESTING = True
 
     def __init__(self):
+        super().__init__()
         self.SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
 
 
