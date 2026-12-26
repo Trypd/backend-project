@@ -35,5 +35,10 @@ Flask backend API for BE106 with user accounts, JWT auth, and an owned songs res
   - `flask --app run db init` (creates the `migrations/` folder; run once migrations are enabled)
 - Apply migrations:
   - `flask --app run db migrate -m "message"` to generate a revision after adding/changing models, then `flask --app run db upgrade` to apply it to the database.
-- Current status if no models/migrations exist yet:
-  - No models or migrations exist yet; `migrations/` is not created yet. Once user/song models are added, run `db migrate` and `db upgrade` to create and update the schema.
+- Current models and migrations: `users` (with `role`) and `songs` tables exist via Alembic migrations (`migrations/`). Run `flask --app app:create_app db upgrade` on a fresh clone.
+
+## Unit 3 CRUD verification
+
+- Full verification walk: [`docs/unit3-crud-transcript.txt`](docs/unit3-crud-transcript.txt) (captured live against local Flask on `127.0.0.1:5055`).
+- Auth model: register/login issue HS256 JWTs (`Authorization: Bearer <token>`); `jwt_required` validates the signature and expiry and sets `g.current_user_id` and `g.current_role`. Bad or missing tokens return 401.
+- Ownership model: every `Song` row has `user_id` tied to its creator. `GET /songs` filters by `g.current_user_id` with `page`/`per_page` pagination, and by-id GET/PATCH/DELETE check `song.user_id == g.current_user_id` before parsing or mutating. Non-owners get the same 404 body as a missing id; admin-only `/admin/ping` checks `g.current_role == "admin"` and returns 403 otherwise.
