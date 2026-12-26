@@ -28,4 +28,7 @@ def create_app(config_name="development"):
     from .cli import register_cli
     register_cli(app)
 
+    from .errors import register_error_handlers
+    register_error_handlers(app)
+
     return app
