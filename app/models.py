@@ -12,6 +12,8 @@ class User(db.Model):
     role = db.Column(db.String(20), nullable=False, default="user", server_default="user")
     created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
 
+    songs = db.relationship("Song", back_populates="owner", lazy=True, cascade="all, delete-orphan")
+
     def verify_password(self, candidate):
         if not isinstance(candidate, str) or not self.password_hash:
             return False
@@ -30,3 +32,5 @@ class Song(db.Model):
     genre = db.Column(db.String(60), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+
+    owner = db.relationship("User", back_populates="songs")
