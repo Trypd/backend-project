@@ -80,3 +80,71 @@ def get_song(song_id):
     if song is None:
         return _error("NOT_FOUND", "song not found", 404)
     return jsonify(_song_dict(song)), 200
+
+
+@bp.patch("/songs/<int:song_id>")
+@jwt_required
+def update_song(song_id):
+    song = db.session.get(Song, song_id)
+    if song is None:
+        return _error("NOT_FOUND", "song not found", 404)
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not data:
+        return _error("VALIDATION_ERROR", "request body must be a non-empty JSON object", 400)
+
+    allowed = {"title", "artist", "bpm", "genre"}
+    extra = set(data.keys()) - allowed
+    if extra:
+        return _error("VALIDATION_ERROR", f"fields not allowed: {', '.join(sorted(extra))}", 400)
+
+    new_title = song.title if "title" not in data else data["title"]
+    new_artist = song.artist if "artist" not in data else data["artist"]
+    new_bpm = song.bpm if "bpm" not in data else data["bpm"]
+    new_genre = song.genre if "genre" not in data else data["genre"]
+
+    if not isinstance(new_title, str) or not new_title.strip() or len(new_title.strip()) > 120:
+        return _error("VALIDATION_ERROR", "title must be a non-empty string up to 120 chars", 400)
+    if not isinstance(new_artist, str) or not new_artist.strip() or len(new_artist.strip()) > 120:
+        return _error("VALIDATION_ERROR", "artist must be a non-empty string up to 120 chars", 400)
+    new_title = new_title.strip()
+    new_artist = new_artist.strip()
+
+    if new_bpm is not None and (isinstance(new_bpm, bool) or not isinstance(new_bpm, int) or new_bpm < 30 or new_bpm > 300):
+        return _error("VALIDATION_ERROR", "bpm must be an integer between 30 and 300", 400)
+    if new_genre is not None and (not isinstance(new_genre, str) or len(new_genre.strip()) > 60):
+        return _error("VALIDATION_ERROR", "genre must be a string up to 60 chars", 400)
+    if isinstance(new_genre, str):
+        new_genre = new_genre.strip() or None
+
+    clash = Song.query.filter(
+        Song.user_id == song.user_id,
+        Song.title == new_title,
+        Song.artist == new_artist,
+        Song.id != song.id,
+    ).first()
+    if clash is not None:
+        return _error("DUPLICATE_SONG", "you already added this song", 409)
+
+    song.title = new_title
+    song.artist = new_artist
+    song.bpm = new_bpm
+    song.genre = new_genre
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return _error("DUPLICATE_SONG", "you already added this song", 409)
+    db.session.refresh(song)
+    return jsonify(_song_dict(song)), 200
+
+
+@bp.delete("/songs/<int:song_id>")
+@jwt_required
+def delete_song(song_id):
+    song = db.session.get(Song, song_id)
+    if song is None:
+        return _error("NOT_FOUND", "song not found", 404)
+    db.session.delete(song)
+    db.session.commit()
+    return "", 204
