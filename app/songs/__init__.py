@@ -104,32 +104,41 @@ def update_song(song_id):
         return _error("NOT_FOUND", "song not found", 404)
 
     data = request.get_json(silent=True)
-    if not isinstance(data, dict) or not data:
-        return _error("VALIDATION_ERROR", "request body must be a non-empty JSON object", 400)
-
+    field_errors = {}
     allowed = {"title", "artist", "bpm", "genre"}
-    extra = set(data.keys()) - allowed
-    if extra:
-        return _error("VALIDATION_ERROR", f"fields not allowed: {', '.join(sorted(extra))}", 400)
 
-    new_title = song.title if "title" not in data else data["title"]
-    new_artist = song.artist if "artist" not in data else data["artist"]
-    new_bpm = song.bpm if "bpm" not in data else data["bpm"]
-    new_genre = song.genre if "genre" not in data else data["genre"]
+    if not isinstance(data, dict) or not data:
+        field_errors.setdefault("body", []).append("must be a non-empty JSON object")
+    else:
+        extra = set(data.keys()) - allowed
+        if extra:
+            field_errors.setdefault("body", []).append(f"fields not allowed: {', '.join(sorted(extra))}")
+
+    new_title = data.get("title", song.title) if isinstance(data, dict) else song.title
+    new_artist = data.get("artist", song.artist) if isinstance(data, dict) else song.artist
+    new_bpm = data.get("bpm", song.bpm) if isinstance(data, dict) else song.bpm
+    new_genre = data.get("genre", song.genre) if isinstance(data, dict) else song.genre
 
     if not isinstance(new_title, str) or not new_title.strip() or len(new_title.strip()) > 120:
-        return _error("VALIDATION_ERROR", "title must be a non-empty string up to 120 chars", 400)
+        field_errors.setdefault("title", []).append("title must be a non-empty string up to 120 chars")
+    else:
+        new_title = new_title.strip()
+
     if not isinstance(new_artist, str) or not new_artist.strip() or len(new_artist.strip()) > 120:
-        return _error("VALIDATION_ERROR", "artist must be a non-empty string up to 120 chars", 400)
-    new_title = new_title.strip()
-    new_artist = new_artist.strip()
+        field_errors.setdefault("artist", []).append("artist must be a non-empty string up to 120 chars")
+    else:
+        new_artist = new_artist.strip()
 
     if new_bpm is not None and (isinstance(new_bpm, bool) or not isinstance(new_bpm, int) or new_bpm < 30 or new_bpm > 300):
-        return _error("VALIDATION_ERROR", "bpm must be an integer between 30 and 300", 400)
+        field_errors.setdefault("bpm", []).append("bpm must be an integer between 30 and 300")
+
     if new_genre is not None and (not isinstance(new_genre, str) or len(new_genre.strip()) > 60):
-        return _error("VALIDATION_ERROR", "genre must be a string up to 60 chars", 400)
-    if isinstance(new_genre, str):
+        field_errors.setdefault("genre", []).append("genre must be a string up to 60 chars")
+    elif isinstance(new_genre, str):
         new_genre = new_genre.strip() or None
+
+    if field_errors:
+        return _error("VALIDATION_ERROR", "validation failed", 400, fields=field_errors)
 
     clash = Song.query.filter(
         Song.user_id == song.user_id,
