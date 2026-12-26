@@ -88,3 +88,38 @@ def me():
         return _error("UNAUTHORIZED", "user not found", 401)
     return jsonify({"id": user.id, "email": user.email, "role": g.current_role, "created_at": user.created_at.isoformat()}), 200
 
+@bp.patch("/me")
+@jwt_required
+def update_me():
+    user = db.session.get(User, g.current_user_id)
+    if user is None:
+        return _error("UNAUTHORIZED", "user not found", 401)
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not data:
+        return _error("VALIDATION_ERROR", "request body must be a non-empty JSON object", 400)
+
+    extra = set(data.keys()) - {"email"}
+    if extra:
+        return _error("VALIDATION_ERROR", f"fields not allowed: {', '.join(sorted(extra))}", 400)
+
+    email_raw = data.get("email")
+    if not isinstance(email_raw, str):
+        return _error("VALIDATION_ERROR", "email is required and must be a string", 400)
+    email = email_raw.strip().lower()
+    if not EMAIL_RE.match(email):
+        return _error("VALIDATION_ERROR", "email format is invalid", 400)
+
+    if User.query.filter(User.email == email, User.id != user.id).first() is not None:
+        return _error("EMAIL_TAKEN", "email is already registered", 409)
+
+    user.email = email
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return _error("EMAIL_TAKEN", "email is already registered", 409)
+
+    db.session.refresh(user)
+    return jsonify({"id": user.id, "email": user.email, "role": g.current_role, "created_at": user.created_at.isoformat()}), 200
+
