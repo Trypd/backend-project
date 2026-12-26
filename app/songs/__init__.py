@@ -1,0 +1,73 @@
+from flask import Blueprint, g, jsonify, request
+from sqlalchemy.exc import IntegrityError
+
+from ..auth.decorators import jwt_required
+from ..extensions import db
+from ..models import Song
+
+bp = Blueprint("songs", __name__)
+
+
+def _error(code, message, status):
+    return jsonify({"error": {"code": code, "message": message}}), status
+
+
+def _song_dict(s):
+    return {
+        "id": s.id,
+        "title": s.title,
+        "artist": s.artist,
+        "bpm": s.bpm,
+        "genre": s.genre,
+        "created_at": s.created_at.isoformat() if s.created_at else None,
+        "user_id": s.user_id,
+    }
+
+
+@bp.post("/songs")
+@jwt_required
+def create_song():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _error("VALIDATION_ERROR", "request body must be a JSON object", 400)
+
+    title = data.get("title")
+    artist = data.get("artist")
+    if not isinstance(title, str) or not title.strip() or len(title.strip()) > 120:
+        return _error("VALIDATION_ERROR", "title is required (1-120 chars)", 400)
+    if not isinstance(artist, str) or not artist.strip() or len(artist.strip()) > 120:
+        return _error("VALIDATION_ERROR", "artist is required (1-120 chars)", 400)
+    title = title.strip()
+    artist = artist.strip()
+
+    bpm = data.get("bpm")
+    if bpm is not None and (isinstance(bpm, bool) or not isinstance(bpm, int) or bpm < 30 or bpm > 300):
+        return _error("VALIDATION_ERROR", "bpm must be an integer between 30 and 300", 400)
+
+    genre = data.get("genre")
+    if genre is not None and (not isinstance(genre, str) or len(genre.strip()) > 60):
+        return _error("VALIDATION_ERROR", "genre must be a string up to 60 chars", 400)
+    if isinstance(genre, str):
+        genre = genre.strip() or None
+
+    user_id = g.current_user_id
+    if Song.query.filter_by(user_id=user_id, title=title, artist=artist).first() is not None:
+        return _error("DUPLICATE_SONG", "you already added this song", 409)
+
+    song = Song(title=title, artist=artist, bpm=bpm, genre=genre, user_id=user_id)
+    db.session.add(song)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return _error("DUPLICATE_SONG", "you already added this song", 409)
+
+    db.session.refresh(song)
+    return jsonify(_song_dict(song)), 201
+
+
+@bp.get("/songs")
+@jwt_required
+def list_songs():
+    rows = Song.query.filter_by(user_id=g.current_user_id).all()
+    return jsonify([_song_dict(s) for s in rows]), 200
