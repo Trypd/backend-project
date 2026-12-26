@@ -109,7 +109,7 @@ def list_songs():
         return _error("VALIDATION_ERROR", "validation failed", 400, fields=field_errors)
 
     base_query = Song.query.filter_by(user_id=g.current_user_id).order_by(Song.id.asc())
-    pg = db.paginate(base_query, page=page, per_page=per_page, error_out=False)
+    pg = base_query.paginate(page=page, per_page=per_page, error_out=False)
 
     return jsonify(
         {
