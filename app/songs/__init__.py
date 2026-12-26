@@ -77,7 +77,7 @@ def list_songs():
 @jwt_required
 def get_song(song_id):
     song = db.session.get(Song, song_id)
-    if song is None:
+    if song is None or song.user_id != g.current_user_id:
         return _error("NOT_FOUND", "song not found", 404)
     return jsonify(_song_dict(song)), 200
 
@@ -86,7 +86,7 @@ def get_song(song_id):
 @jwt_required
 def update_song(song_id):
     song = db.session.get(Song, song_id)
-    if song is None:
+    if song is None or song.user_id != g.current_user_id:
         return _error("NOT_FOUND", "song not found", 404)
 
     data = request.get_json(silent=True)
@@ -143,7 +143,7 @@ def update_song(song_id):
 @jwt_required
 def delete_song(song_id):
     song = db.session.get(Song, song_id)
-    if song is None:
+    if song is None or song.user_id != g.current_user_id:
         return _error("NOT_FOUND", "song not found", 404)
     db.session.delete(song)
     db.session.commit()
