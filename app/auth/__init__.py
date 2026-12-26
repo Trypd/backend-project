@@ -104,19 +104,24 @@ def update_me():
         return _error("UNAUTHORIZED", "user not found", 401)
 
     data = request.get_json(silent=True)
+    field_errors = {}
     if not isinstance(data, dict) or not data:
-        return _error("VALIDATION_ERROR", "request body must be a non-empty JSON object", 400)
+        field_errors.setdefault("body", []).append("must be a non-empty JSON object")
+    else:
+        extra = set(data.keys()) - {"email"}
+        if extra:
+            field_errors.setdefault("body", []).append(f"fields not allowed: {', '.join(sorted(extra))}")
 
-    extra = set(data.keys()) - {"email"}
-    if extra:
-        return _error("VALIDATION_ERROR", f"fields not allowed: {', '.join(sorted(extra))}", 400)
-
-    email_raw = data.get("email")
+    email_raw = data.get("email") if isinstance(data, dict) else None
     if not isinstance(email_raw, str):
-        return _error("VALIDATION_ERROR", "email is required and must be a string", 400)
-    email = email_raw.strip().lower()
-    if not EMAIL_RE.match(email):
-        return _error("VALIDATION_ERROR", "email format is invalid", 400)
+        field_errors.setdefault("email", []).append("email is required and must be a string")
+    else:
+        email = email_raw.strip().lower()
+        if not EMAIL_RE.match(email):
+            field_errors.setdefault("email", []).append("email format is invalid")
+
+    if field_errors:
+        return _error("VALIDATION_ERROR", "validation failed", 400, fields=field_errors)
 
     if User.query.filter(User.email == email, User.id != user.id).first() is not None:
         return _error("EMAIL_TAKEN", "email is already registered", 409)
