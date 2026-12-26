@@ -83,8 +83,46 @@ def create_song():
 @bp.get("/songs")
 @jwt_required
 def list_songs():
-    rows = Song.query.filter_by(user_id=g.current_user_id).all()
-    return jsonify([_song_dict(s) for s in rows]), 200
+    raw_page = request.args.get("page")
+    raw_per_page = request.args.get("per_page")
+    field_errors = {}
+
+    page = 1
+    if raw_page is not None:
+        try:
+            page = int(raw_page)
+            if page < 1:
+                raise ValueError
+        except (ValueError, TypeError):
+            field_errors.setdefault("page", []).append("must be an integer >= 1")
+
+    per_page = 10
+    if raw_per_page is not None:
+        try:
+            per_page = int(raw_per_page)
+            if per_page < 1 or per_page > 100:
+                raise ValueError
+        except (ValueError, TypeError):
+            field_errors.setdefault("per_page", []).append("must be an integer between 1 and 100")
+
+    if field_errors:
+        return _error("VALIDATION_ERROR", "validation failed", 400, fields=field_errors)
+
+    base_query = Song.query.filter_by(user_id=g.current_user_id).order_by(Song.id.asc())
+    pg = db.paginate(base_query, page=page, per_page=per_page, error_out=False)
+
+    return jsonify(
+        {
+            "data": {
+                "items": [_song_dict(s) for s in pg.items],
+                "page": pg.page,
+                "per_page": pg.per_page,
+                "total": pg.total,
+                "pages": pg.pages,
+            },
+            "error": None,
+        }
+    ), 200
 
 
 @bp.get("/songs/<int:song_id>")
