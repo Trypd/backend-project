@@ -35,8 +35,7 @@ Flask backend API for BE106 with user accounts, JWT auth, and an owned songs res
   - `flask --app run db init` (creates the `migrations/` folder; run once migrations are enabled)
 - Apply migrations:
   - `flask --app run db migrate -m "message"` to generate a revision after adding/changing models, then `flask --app run db upgrade` to apply it to the database.
-- Current status if no models/migrations exist yet:
-  - No models or migrations exist yet; `migrations/` is not created yet. Once user/song models are added, run `db migrate` and `db upgrade` to create and update the schema.
+- Current models and migrations: `users` (with `role`) and `songs` tables exist via Alembic migrations (`migrations/`). Run `flask --app app:create_app db upgrade` on a fresh clone.
 
 ## Unit 3 CRUD verification
 
