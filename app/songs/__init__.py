@@ -2,14 +2,11 @@ from flask import Blueprint, g, jsonify, request
 from sqlalchemy.exc import IntegrityError
 
 from ..auth.decorators import jwt_required
+from ..errors import _error
 from ..extensions import db
 from ..models import Song
 
 bp = Blueprint("songs", __name__)
-
-
-def _error(code, message, status):
-    return jsonify({"error": {"code": code, "message": message}}), status
 
 
 def _song_dict(s):
@@ -29,26 +26,43 @@ def _song_dict(s):
 def create_song():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
-        return _error("VALIDATION_ERROR", "request body must be a JSON object", 400)
+        return _error(
+            "VALIDATION_ERROR",
+            "request body must be a JSON object",
+            400,
+            fields={"body": ["must be a JSON object"]},
+        )
+
+    field_errors = {}
 
     title = data.get("title")
+    if not isinstance(title, str) or not title.strip():
+        field_errors.setdefault("title", []).append("title is required (1-120 chars)")
+    elif len(title.strip()) > 120:
+        field_errors.setdefault("title", []).append("title must be at most 120 chars")
+    else:
+        title = title.strip()
+
     artist = data.get("artist")
-    if not isinstance(title, str) or not title.strip() or len(title.strip()) > 120:
-        return _error("VALIDATION_ERROR", "title is required (1-120 chars)", 400)
-    if not isinstance(artist, str) or not artist.strip() or len(artist.strip()) > 120:
-        return _error("VALIDATION_ERROR", "artist is required (1-120 chars)", 400)
-    title = title.strip()
-    artist = artist.strip()
+    if not isinstance(artist, str) or not artist.strip():
+        field_errors.setdefault("artist", []).append("artist is required (1-120 chars)")
+    elif len(artist.strip()) > 120:
+        field_errors.setdefault("artist", []).append("artist must be at most 120 chars")
+    else:
+        artist = artist.strip()
 
     bpm = data.get("bpm")
     if bpm is not None and (isinstance(bpm, bool) or not isinstance(bpm, int) or bpm < 30 or bpm > 300):
-        return _error("VALIDATION_ERROR", "bpm must be an integer between 30 and 300", 400)
+        field_errors.setdefault("bpm", []).append("bpm must be an integer between 30 and 300")
 
     genre = data.get("genre")
     if genre is not None and (not isinstance(genre, str) or len(genre.strip()) > 60):
-        return _error("VALIDATION_ERROR", "genre must be a string up to 60 chars", 400)
-    if isinstance(genre, str):
+        field_errors.setdefault("genre", []).append("genre must be a string up to 60 chars")
+    elif isinstance(genre, str):
         genre = genre.strip() or None
+
+    if field_errors:
+        return _error("VALIDATION_ERROR", "validation failed", 400, fields=field_errors)
 
     user_id = g.current_user_id
     if Song.query.filter_by(user_id=user_id, title=title, artist=artist).first() is not None:
