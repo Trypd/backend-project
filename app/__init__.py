@@ -13,8 +13,9 @@ def create_app(config_name="development"):
     app = Flask(__name__)
     app.config.from_object(config_map.get(config_name, DevelopmentConfig)())
     db.init_app(app)
-    migrate.init_app(app)
+    migrate.init_app(app, db)
 
+    from . import models  # noqa: F401  (ensures models are registered on db.metadata for migrations)
     from .main import bp as main_bp
     app.register_blueprint(main_bp)
 
