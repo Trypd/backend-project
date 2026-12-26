@@ -71,3 +71,12 @@ def create_song():
 def list_songs():
     rows = Song.query.filter_by(user_id=g.current_user_id).all()
     return jsonify([_song_dict(s) for s in rows]), 200
+
+
+@bp.get("/songs/<int:song_id>")
+@jwt_required
+def get_song(song_id):
+    song = db.session.get(Song, song_id)
+    if song is None:
+        return _error("NOT_FOUND", "song not found", 404)
+    return jsonify(_song_dict(song)), 200
