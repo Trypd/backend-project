@@ -3,12 +3,13 @@ from datetime import datetime, timedelta, timezone
 
 import jwt
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
 from ..extensions import db
 from ..models import User
+from .decorators import jwt_required
 
 bp = Blueprint("auth", __name__)
 
@@ -78,4 +79,12 @@ def login():
     }
     token = jwt.encode(payload, current_app.config["JWT_SECRET"], algorithm="HS256")
     return jsonify({"access_token": token}), 200
+
+@bp.get("/me")
+@jwt_required
+def me():
+    user = db.session.get(User, g.current_user_id)
+    if user is None:
+        return _error("UNAUTHORIZED", "user not found", 401)
+    return jsonify({"id": user.id, "email": user.email, "role": g.current_role, "created_at": user.created_at.isoformat()}), 200
 
