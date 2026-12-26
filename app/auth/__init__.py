@@ -74,7 +74,7 @@ def login():
 
     payload = {
         "sub": str(user.id),
-        "role": "user",
+        "role": user.role,
         "exp": datetime.now(timezone.utc) + timedelta(minutes=current_app.config.get("JWT_ACCESS_LIFETIME_MINUTES", 15)),
     }
     token = jwt.encode(payload, current_app.config["JWT_SECRET"], algorithm="HS256")
