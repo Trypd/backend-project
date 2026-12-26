@@ -1,0 +1,125 @@
+import re
+from datetime import datetime, timedelta, timezone
+
+import jwt
+
+from flask import Blueprint, current_app, g, jsonify, request
+from sqlalchemy.exc import IntegrityError
+from werkzeug.security import generate_password_hash
+
+from ..extensions import db
+from ..models import User
+from .decorators import jwt_required
+
+bp = Blueprint("auth", __name__)
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _error(code, message, status):
+    return jsonify({"error": {"code": code, "message": message}}), status
+
+
+@bp.post("/register")
+def register():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _error("VALIDATION_ERROR", "request body must be a JSON object", 400)
+
+    email_raw = data.get("email")
+    password = data.get("password")
+    if email_raw is None or not isinstance(email_raw, str):
+        return _error("VALIDATION_ERROR", "email is required and must be a string", 400)
+    if password is None or not isinstance(password, str):
+        return _error("VALIDATION_ERROR", "password is required and must be a string", 400)
+
+    email = email_raw.strip().lower()
+    if not EMAIL_RE.match(email):
+        return _error("VALIDATION_ERROR", "email format is invalid", 400)
+
+    if len(password) < 8 or len(password) > 128:
+        return _error("VALIDATION_ERROR", "password must be between 8 and 128 characters", 400)
+
+    if User.query.filter_by(email=email).first() is not None:
+        return _error("EMAIL_TAKEN", "email is already registered", 409)
+
+    user = User(email=email, password_hash=generate_password_hash(password))
+    db.session.add(user)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return _error("EMAIL_TAKEN", "email is already registered", 409)
+
+    db.session.refresh(user)
+    return jsonify(
+        {
+            "id": user.id,
+            "email": user.email,
+            "created_at": user.created_at.isoformat() if user.created_at else None,
+        }
+    ), 201
+
+@bp.post("/login")
+def login():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _error("INVALID_CREDENTIALS", "invalid email or password", 401)
+    email_raw = data.get("email")
+    password = data.get("password")
+    email = email_raw.strip().lower() if isinstance(email_raw, str) else ""
+    user = User.query.filter_by(email=email).first() if email else None
+    if user is None or not isinstance(password, str) or not user.verify_password(password):
+        return _error("INVALID_CREDENTIALS", "invalid email or password", 401)
+
+    payload = {
+        "sub": str(user.id),
+        "role": user.role,
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=current_app.config.get("JWT_ACCESS_LIFETIME_MINUTES", 15)),
+    }
+    token = jwt.encode(payload, current_app.config["JWT_SECRET"], algorithm="HS256")
+    return jsonify({"access_token": token}), 200
+
+@bp.get("/me")
+@jwt_required
+def me():
+    user = db.session.get(User, g.current_user_id)
+    if user is None:
+        return _error("UNAUTHORIZED", "user not found", 401)
+    return jsonify({"id": user.id, "email": user.email, "role": g.current_role, "created_at": user.created_at.isoformat()}), 200
+
+@bp.patch("/me")
+@jwt_required
+def update_me():
+    user = db.session.get(User, g.current_user_id)
+    if user is None:
+        return _error("UNAUTHORIZED", "user not found", 401)
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not data:
+        return _error("VALIDATION_ERROR", "request body must be a non-empty JSON object", 400)
+
+    extra = set(data.keys()) - {"email"}
+    if extra:
+        return _error("VALIDATION_ERROR", f"fields not allowed: {', '.join(sorted(extra))}", 400)
+
+    email_raw = data.get("email")
+    if not isinstance(email_raw, str):
+        return _error("VALIDATION_ERROR", "email is required and must be a string", 400)
+    email = email_raw.strip().lower()
+    if not EMAIL_RE.match(email):
+        return _error("VALIDATION_ERROR", "email format is invalid", 400)
+
+    if User.query.filter(User.email == email, User.id != user.id).first() is not None:
+        return _error("EMAIL_TAKEN", "email is already registered", 409)
+
+    user.email = email
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return _error("EMAIL_TAKEN", "email is already registered", 409)
+
+    db.session.refresh(user)
+    return jsonify({"id": user.id, "email": user.email, "role": g.current_role, "created_at": user.created_at.isoformat()}), 200
+
