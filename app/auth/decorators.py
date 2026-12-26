@@ -16,8 +16,10 @@ def jwt_required(view):
         try:
             payload = jwt.decode(token, current_app.config["JWT_SECRET"], algorithms=["HS256"])
             user_id = int(payload["sub"])
+        except jwt.ExpiredSignatureError:
+            return jsonify({"error": {"code": "TOKEN_EXPIRED", "message": "token has expired"}}), 401
         except (jwt.PyJWTError, KeyError, ValueError, TypeError):
-            return jsonify({"error": {"code": "UNAUTHORIZED", "message": "invalid or expired token"}}), 401
+            return jsonify({"error": {"code": "UNAUTHORIZED", "message": "invalid token"}}), 401
         g.current_user_id = user_id
         g.current_role = payload.get("role")
         return view(*args, **kwargs)
