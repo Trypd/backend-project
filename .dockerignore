@@ -1,0 +1,36 @@
+# Git metadata
+.git
+.gitignore
+
+# Virtual environments
+.venv
+venv
+
+# Python bytecode and caches
+__pycache__
+*.py[cod]
+.pytest_cache
+.mypy_cache
+
+# Secrets and local env files (never sent into build context)
+.env
+.env.*
+!.env.example
+
+# Local database files and instance state
+instance/
+*.db
+*.sqlite
+*.sqlite3
+
+# Editor / OS junk
+.vscode
+.idea
+.DS_Store
+
+# Docker build files (not needed inside the app image)
+Dockerfile
+Dockerfile.*
+docker-compose*.yml
+compose*.yml
+.dockerignore
