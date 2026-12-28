@@ -50,7 +50,7 @@ Flask backend API for BE106 with user accounts, JWT auth, and an owned songs res
 ### 1. Clone, configure `.env`, and start
 
 ```bash
-git clone <your-repo-url> backend-project
+git clone https://github.com/Trypd/backend-project.git backend-project
 cd backend-project
 cp .env.example .env
 ```
