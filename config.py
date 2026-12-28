@@ -29,6 +29,7 @@ class TestingConfig(Config):
 
 class ProductionConfig(Config):
     def __init__(self):
+        super().__init__()
         uri = os.environ.get("DATABASE_URL")
         if not uri:
             raise RuntimeError("DATABASE_URL must be set for production")
