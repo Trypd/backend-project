@@ -2,15 +2,16 @@ services:
   - type: web
     name: backend-project
     runtime: docker
-    # Uses root Dockerfile CMD: flask --app wsgi:app db upgrade && exec gunicorn ...
-    # Leave dockerCommand unset so Dockerfile CMD (with ${PORT} expansion) is used.
+    branch: master
+    plan: free
+    dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     envVars:
       - key: APP_CONFIG
         value: production
       - key: DATABASE_URL
-        sync: false   # set in Render dashboard from Neon URI (postgresql+psycopg://...?sslmode=require)
+        sync: false
       - key: JWT_SECRET
-        sync: false   # secret entered in Render dashboard, never committed
+        generateValue: true
       - key: JWT_ACCESS_LIFETIME_MINUTES
         value: "15"
