@@ -38,3 +38,4 @@ class ProductionConfig(Config):
             raise RuntimeError("JWT_SECRET must be set for production")
         self.SQLALCHEMY_DATABASE_URI = uri
         self.JWT_SECRET = secret
+        self.SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True, "pool_recycle": 280}
