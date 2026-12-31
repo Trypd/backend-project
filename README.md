@@ -1,5 +1,10 @@
 # backend-project
 
+> **Live deployment (Render + Neon Postgres):** `https://backend-project-n3sp.onrender.com`
+> - Health: `curl https://backend-project-n3sp.onrender.com/health` -> `200 {"status": "ok"}`
+> - Stack: Render free Docker web service (`Dockerfile` + gunicorn on `0.0.0.0:$PORT`) with free Neon PostgreSQL (AWS US West 2 Oregon).
+> - Note on free tier: Render sleeps after 15 min idle; first request after sleep can take ~50-60s.
+
 Flask backend API for BE106 with user accounts, JWT auth, and an owned songs resource.
 
 ## Setup
